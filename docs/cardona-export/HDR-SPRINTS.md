@@ -28,7 +28,7 @@ In the editor File menu, Save original HDR capture (.jxr, unedited) writes a los
 
 ## Evidence and release boundary
 
-The existing 595-test focused export/settings suite passed after the first HDR implementation. A separate 16-check run passed synthetic mapping, settings, floating-point JPEG XR round trips, native HDR monitor capture, physical frame dimensions and repeated capture. The display reported HDR active, 5120 by 2160 physical pixels and an 80-nit SDR reference. Native capture is unavailable inside the development sandbox but succeeded outside it. These checks do not establish calibrated color accuracy or mixed-display acceptance. No installed copy was stopped or replaced. The build script adds 13 deterministic HDR tests to the selected regression suite; native checks remain a separate desktop run.
+The expanded selected regression suite passed all 608 tests: the prior 595 export/settings tests plus 13 deterministic HDR checks. A separate 16-check run passed synthetic mapping, settings, floating-point JPEG XR round trips, native HDR monitor capture, physical frame dimensions and repeated capture. The display reported HDR active, 5120 by 2160 physical pixels and an 80-nit SDR reference. Native capture is unavailable inside the development sandbox but succeeded outside it. These checks do not establish calibrated color accuracy or mixed-display acceptance. No installed copy was stopped or replaced. The build script adds 13 deterministic HDR tests to the selected regression suite; native checks remain a separate desktop run.
 
 Primary references:
 - https://learn.microsoft.com/en-us/windows/uwp/audio-video-camera/screen-capture
