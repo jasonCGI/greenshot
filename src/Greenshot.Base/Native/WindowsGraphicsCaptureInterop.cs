@@ -1,20 +1,20 @@
 /*
  * Greenshot - a free and open source screenshot tool
  * Copyright (C) 2007-2026 Thomas Braun, Jens Klingen, Robin Krom
- * 
+ *
  * For more information see: https://getgreenshot.org/
  * The Greenshot project is hosted on GitHub https://github.com/greenshot/greenshot
- * 
+ *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
  * the Free Software Foundation, either version 1 of the License, or
  * (at your option) any later version.
- * 
+ *
  * This program is distributed in the hope that it will be useful,
  * but WITHOUT ANY WARRANTY; without even the implied warranty of
  * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
  * GNU General Public License for more details.
- * 
+ *
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
@@ -494,13 +494,13 @@ namespace Greenshot.Base.Native
 
         /// <summary>
         /// Tone-maps an FP16 HDR texture to a standard 8-bit SDR bitmap.
-        /// Tries GPU-accelerated D2D tone mapping first, falling back to CPU if that fails.
+        /// Uses the reference CPU shoulder and sRGB conversion for consistent HDR output.
         /// </summary>
         /// <param name="hdrTexture">The captured FP16 (R16G16B16A16_FLOAT) texture.</param>
         /// <param name="device">The D3D11 device used for creating resources.</param>
         /// <param name="context">The D3D11 device context for copy/map operations.</param>
         /// <param name="sdrWhiteLevelInNits">The SDR white level in nits for the display.</param>
-        /// <returns>A Bitmap with tone-mapped SDR content, or null if both paths fail.</returns>
+        /// <returns>A Bitmap with tone-mapped SDR content, or null if conversion fails.</returns>
         private static Bitmap ToneMapHdrTextureToBitmap(
             ID3D11Texture2D hdrTexture, ID3D11Device device,
             ID3D11DeviceContext context, float sdrWhiteLevelInNits)
@@ -510,52 +510,22 @@ namespace Greenshot.Base.Native
             int width = desc.Width;
             int height = desc.Height;
 
-            // Try GPU path first (Direct2D WhiteLevelAdjustment effect)
-            try
-            {
-                lock (DeviceLock)
-                {
-                    _cachedToneMapper ??= new HdrToneMapper(device);
-                }
-
-                var sdrTexture = _cachedToneMapper.ToneMapToSdr(hdrTexture, device, sdrWhiteLevelInNits, width, height);
-                try
-                {
-                    return TransformTextureToBitmap(sdrTexture, device, context);
-                }
-                finally
-                {
-                    if (sdrTexture != null) Marshal.ReleaseComObject(sdrTexture);
-                }
-            }
-            catch (Exception ex)
-            {
-                Log.Warn($"GPU HDR tone mapping failed, falling back to CPU: {ex.Message}", ex);
-                lock (DeviceLock)
-                {
-                    if (_cachedToneMapper != null)
-                    {
-                        try { _cachedToneMapper.Dispose(); } catch { }
-                        _cachedToneMapper = null;
-                    }
-                }
-            }
-
-            // CPU fallback
+            // One authoritative SDR mapping avoids GPU/CPU color differences.
+            // Reference CPU mapping
             try
             {
                 return CpuToneMapFp16(hdrTexture, device, context, sdrWhiteLevelInNits, width, height);
             }
             catch (Exception ex)
             {
-                Log.Warn($"CPU HDR tone mapping also failed: {ex.Message}", ex);
+                Log.Warn($"HDR reference tone mapping failed: {ex.Message}", ex);
                 return null;
             }
         }
 
         /// <summary>
         /// CPU-based tone mapping: stages the FP16 texture to CPU-readable memory,
-        /// then applies Reinhard tone mapping + gamma 2.2 per pixel.
+        /// then applies white normalization, optional highlight compression and IEC sRGB encoding.
         /// </summary>
         internal static Bitmap CpuToneMapFp16(
             ID3D11Texture2D hdrTexture, ID3D11Device device,
@@ -593,7 +563,10 @@ namespace Greenshot.Base.Native
                 {
                     return HdrCpuToneMapper.ToneMapFp16ToBitmap(
                         mappedResource.pData, mappedResource.RowPitch,
-                        width, height, sdrWhiteLevelInNits);
+                        width, height, sdrWhiteLevelInNits,
+                        Dapplo.Ini.IniConfigRegistry.GetSection<ICoreConfiguration>().HdrCompressHighlights,
+                        Dapplo.Ini.IniConfigRegistry.GetSection<ICoreConfiguration>().HdrBrightnessPercent,
+                        Dapplo.Ini.IniConfigRegistry.GetSection<ICoreConfiguration>().HdrKeepOriginal);
                 }
                 finally
                 {
@@ -661,7 +634,8 @@ namespace Greenshot.Base.Native
                 await topLevelDetails.RestoreAsync(cancellationToken).ConfigureAwait(false);
             }
 
-            var bitmap = await CaptureItemToBitmapAsync(() => CreateCaptureItemForWindow(topLevelWindow), () => HdrDisplayInfo.GetMonitorForWindow(topLevelWindow), $"window {topLevelWindow}", cancellationToken).ConfigureAwait(false);
+            var bitmap = await CaptureItemToBitmapAsync(() => CreateCaptureItemForWindow(topLevelWindow), () => HdrDisplayInfo.GetMonitorForWindow(topLevelWindow), $"window {topLevelWindow}", cancellationToken,
+                () => HdrCapturePolicy.IntersectsHdrDisplay(new WindowDetails(topLevelWindow).WindowRectangle)).ConfigureAwait(false);
             if (bitmap == null || topLevelWindow == window)
             {
                 return bitmap;
@@ -699,7 +673,10 @@ namespace Greenshot.Base.Native
                 }
 
                 Log.Debug($"Captured the top-level window {topLevelWindow} for the child window {childWindow}, cropped to {cropRectangle}.");
-                return topLevelCapture.Clone(cropRectangle, topLevelCapture.PixelFormat);
+                var cropped = topLevelCapture.Clone(cropRectangle, topLevelCapture.PixelFormat);
+                var original = HdrOriginalFrame.ForImage(topLevelCapture);
+                if (original != null) HdrOriginalFrame.Attach(cropped, original.Crop(cropRectangle));
+                return cropped;
             }
         }
 
@@ -740,7 +717,7 @@ namespace Greenshot.Base.Native
         /// <summary>
         /// Capture one frame of the capture item: the frame arrival is awaited (TaskCompletionSource with a timeout), not blocked on.
         /// </summary>
-        private static async Task<Bitmap> CaptureItemToBitmapAsync(Func<GraphicsCaptureItem> createItem, Func<IntPtr> getMonitor, string description, CancellationToken cancellationToken)
+        private static async Task<Bitmap> CaptureItemToBitmapAsync(Func<GraphicsCaptureItem> createItem, Func<IntPtr> getMonitor, string description, CancellationToken cancellationToken, Func<bool> intersectsHdr = null)
         {
             // The Direct3D objects are bound to the MTA (see GetOrCreateDevice): never run this on the UI (STA) thread
             await ThreadPoolSwitch.SwitchToThreadPoolAsync();
@@ -780,7 +757,7 @@ namespace Greenshot.Base.Native
 
                     // Detect HDR on the monitor of the capture item
                     IntPtr hMonitor = getMonitor();
-                    isHdr = HdrDisplayInfo.IsHdrActiveForMonitor(hMonitor);
+                    isHdr = intersectsHdr?.Invoke() ?? HdrDisplayInfo.IsHdrActiveForMonitor(hMonitor);
                     sdrWhiteLevelInNits = isHdr ? HdrDisplayInfo.GetSdrWhiteLevelInNits(hMonitor) : 80.0f;
                     var pixelFormat = isHdr
                         ? DirectXPixelFormat.R16G16B16A16Float
@@ -895,13 +872,16 @@ namespace Greenshot.Base.Native
 
             Bitmap resultBitmap = null;
             Graphics graphics = null;
+            HdrOriginalFrame originalComposite = null;
+            bool keepOriginal = Dapplo.Ini.IniConfigRegistry.GetSection<ICoreConfiguration>().HdrKeepOriginal &&
+                displaysInCapture.Any(item => HdrDisplayInfo.IsHdrActiveForMonitor(item.Display.MonitorHandle));
             try
             {
 
                 foreach (var item in displaysInCapture)
                 {
                     using var monitorBitmap = await CaptureMonitorToBitmapAsync(item.Display.MonitorHandle, cancellationToken).ConfigureAwait(false);
-                    if (monitorBitmap == null) continue;
+                    if (monitorBitmap == null) throw new InvalidOperationException("A display failed to capture. The incomplete multi-monitor image was discarded.");
                     resultBitmap ??= new Bitmap(captureBounds.Width, captureBounds.Height, PixelFormat.Format32bppArgb);
 
                     var intersection = item.Intersection;
@@ -921,6 +901,15 @@ namespace Greenshot.Base.Native
                         intersection.Height);
                     graphics ??= Graphics.FromImage(resultBitmap);
                     graphics.DrawImage(monitorBitmap, destRect, srcRect, GraphicsUnit.Pixel);
+                    if (keepOriginal)
+                    {
+                        originalComposite ??= HdrOriginalFrame.Empty(captureBounds.Width, captureBounds.Height);
+                        var original = HdrOriginalFrame.ForImage(monitorBitmap);
+                        if (original == null && HdrDisplayInfo.IsHdrActiveForMonitor(item.Display.MonitorHandle))
+                            throw new InvalidOperationException("HDR original missing from a captured HDR monitor.");
+                        original ??= HdrOriginalFrame.FromSdrBitmap(monitorBitmap);
+                        originalComposite.CopyFrom(original, srcRect, destRect.Location);
+                    }
                 }
             }
             catch
@@ -933,6 +922,7 @@ namespace Greenshot.Base.Native
                 graphics?.Dispose();
             }
 
+            if (resultBitmap != null && originalComposite != null) HdrOriginalFrame.Attach(resultBitmap, originalComposite);
             return resultBitmap;
         }
     }

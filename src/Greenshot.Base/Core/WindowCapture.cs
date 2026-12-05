@@ -206,8 +206,11 @@ namespace Greenshot.Base.Core
             }
 
             Image capturedImage = null;
+            bool requiresHdr = Configuration.HdrCaptureEnabled && HdrCapturePolicy.IntersectsHdrDisplay(captureBounds);
+            if (requiresHdr && Configuration.IsConstant(nameof(ICoreConfiguration.UseWindowsGraphicsCapture)) && !Configuration.UseWindowsGraphicsCapture)
+                throw new InvalidOperationException("HDR correction needs Windows Graphics Capture, but fixed configuration policy disables it.");
             // Windows Graphics Capture when the user enabled it (and the system supports it), otherwise the legacy capture below
-            if (Configuration.UseWindowsGraphicsCapture && WindowsGraphicsCaptureInterop.IsSupported)
+            if ((Configuration.UseWindowsGraphicsCapture || requiresHdr) && WindowsGraphicsCaptureInterop.IsSupported)
             {
                 try
                 {
@@ -226,6 +229,8 @@ namespace Greenshot.Base.Core
             // If no capture, use the normal screen capture
             if (capturedImage == null)
             {
+                if (requiresHdr)
+                    throw new InvalidOperationException("HDR capture failed. Check Windows Graphics Capture support and display availability. Legacy capture was not used because it can lose HDR colors. You can explicitly disable HDR correction in Capture preferences.");
                 Log.Debug("No capture yet, taking it via legacy.");
                 capturedImage = CaptureRectangle(captureBounds);
             }

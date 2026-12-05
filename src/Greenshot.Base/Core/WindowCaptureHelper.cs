@@ -105,7 +105,10 @@ namespace Greenshot.Base.Core
                 captureForWindow = new Capture();
             }
 
-            if (CoreConfig.UseWindowsGraphicsCapture && WindowsGraphicsCaptureInterop.IsSupported)
+            bool requiresHdr = CoreConfig.HdrCaptureEnabled && HdrCapturePolicy.IntersectsHdrDisplay(windowToCapture.WindowRectangle);
+            if (requiresHdr && CoreConfig.IsConstant(nameof(ICoreConfiguration.UseWindowsGraphicsCapture)) && !CoreConfig.UseWindowsGraphicsCapture)
+                throw new InvalidOperationException("HDR correction needs Windows Graphics Capture, but fixed configuration policy disables it.");
+            if ((CoreConfig.UseWindowsGraphicsCapture || requiresHdr) && WindowsGraphicsCaptureInterop.IsSupported)
             {
                 try
                 {
@@ -130,6 +133,9 @@ namespace Greenshot.Base.Core
                     Log.Warn($"Windows Graphics Capture failed for window {windowToCapture.Handle} ('{windowToCapture.Text}'), falling back to standard capture.", ex);
                 }
             }
+
+            if (requiresHdr)
+                throw new InvalidOperationException("HDR window capture failed. No legacy capture was substituted. Check the window and display, or explicitly disable HDR correction in Capture preferences.");
 
             NativeRect windowRectangle = windowToCapture.WindowRectangle;
             bool dwmEnabled = DwmApi.IsDwmEnabled;

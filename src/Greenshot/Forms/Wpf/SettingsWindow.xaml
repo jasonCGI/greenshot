@@ -610,6 +610,21 @@
                                 <CheckBox Content="{wpf:Text Settings.CaptureWindowsgraphicscapture}"
                                           IsChecked="{Binding CoreConfiguration.UseWindowsGraphicsCapture, Mode=TwoWay}"
                                           IsEnabled="{Binding CoreConfiguration, Converter={StaticResource FixedToEnabledConverter}, ConverterParameter=UseWindowsGraphicsCapture}"/>
+                                <CheckBox x:Name="HdrCaptureInput" Content="Correct HDR captures automatically (Windows Graphics Capture)"
+                                          IsChecked="{Binding CoreConfiguration.HdrCaptureEnabled, Mode=TwoWay}"
+                                          IsEnabled="{Binding CoreConfiguration, Converter={StaticResource FixedToEnabledConverter}, ConverterParameter=HdrCaptureEnabled}"/>
+                                <CheckBox Content="Compress HDR highlights for SDR output"
+                                          IsChecked="{Binding CoreConfiguration.HdrCompressHighlights, Mode=TwoWay}"
+                                          IsEnabled="{Binding CoreConfiguration, Converter={StaticResource FixedToEnabledConverter}, ConverterParameter=HdrCompressHighlights}"/>
+                                <StackPanel Orientation="Horizontal" Margin="0,5">
+                                    <TextBlock Text="HDR brightness (25 to 400%)" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                    <TextBox x:Name="HdrBrightnessInput" Width="65" Text="{Binding CoreConfiguration.HdrBrightnessPercent, Mode=TwoWay, ValidatesOnExceptions=True, ValidatesOnDataErrors=True}"
+                                             IsEnabled="{Binding CoreConfiguration, Converter={StaticResource FixedToEnabledConverter}, ConverterParameter=HdrBrightnessPercent}"/>
+                                </StackPanel>
+                                <CheckBox Content="Keep unedited HDR original in memory for JPEG XR export"
+                                          IsChecked="{Binding CoreConfiguration.HdrKeepOriginal, Mode=TwoWay}"
+                                          IsEnabled="{Binding CoreConfiguration, Converter={StaticResource FixedToEnabledConverter}, ConverterParameter=HdrKeepOriginal}"/>
+                                <TextBlock Text="Normal saves and clipboard use SDR. HDR originals exclude edits and cursor overlays. Keeping an original uses about 16 extra bytes per pixel (127 MiB at 3840 by 2160)." TextWrapping="Wrap" Margin="0,4,0,8"/>
                                 
                                 <Grid Margin="0,5">
                                     <Grid.ColumnDefinitions>

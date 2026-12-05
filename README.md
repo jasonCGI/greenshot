@@ -5,6 +5,8 @@ Unofficial Greenshot preview with export DPI presets, WebP, physical resizing, e
 
 558 focused local tests passed on October 4, 2026. Native manual acceptance remains pending. This fork is not an official Greenshot release. Upstream documentation follows.
 
+HDR development: [four-sprint implementation and acceptance notes](docs/cardona-export/HDR-SPRINTS.md). Automatic FP16 capture, consistent SDR highlight mapping, brightness controls, and opt-in unedited HDR JPEG XR export are implemented on the HDR development branch. Synthetic checks are separate from calibrated display acceptance.
+
 Greenshot - a free screenshot tool optimized for productivity
 =============================================================
 

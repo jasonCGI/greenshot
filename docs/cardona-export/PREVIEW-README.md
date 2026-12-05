@@ -14,6 +14,10 @@ Use the launcher each time. Launching `app/Greenshot.exe` directly uses normal G
 
 ## New in this preview
 
+- Automatic HDR correction selects FP16 Windows Graphics Capture on HDR displays and stops on failure instead of quietly falling back to GDI. Capture preferences expose highlight compression and 25 to 400 percent brightness. SDR-only capture is unchanged.
+- Keep unedited HDR original is opt-in. It retains a floating-point source for File, Save original HDR capture (.jxr, unedited). This excludes annotations, resize effects and cursor overlays. Normal Save As and clipboard output remain SDR, including normal JPEG XR Save As.
+- Original retention adds about 16 bytes per pixel (127 MiB at 3840 by 2160). HDR surfaces and original composites are bounded to 16 megapixels. No original file is written automatically. See HDR-SPRINTS.md for tests and pending mixed-display and color-managed viewer acceptance.
+
 - Output settings explains where to choose WebP and how Save As chooses a format for one export.
 - Export profiles: Web PNG (72 DPI metadata), Print JPEG (300 DPI metadata, quality 90), and Lossless WebP.
 - Save up to 20 named custom profiles. Names must be unique, from 1 to 64 characters. Apply is explicit. Delete custom removes the saved profile without changing active export settings.

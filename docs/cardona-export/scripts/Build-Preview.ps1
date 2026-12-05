@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param([switch]$Test, [switch]$NoRestore)
+param([switch]$Test, [switch]$NoRestore, [string]$TestFilter)
 $ErrorActionPreference = 'Stop'
 $projectRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
 $sourceRoot = [IO.Path]::GetFullPath((Join-Path $projectRoot '..\..\src'))
@@ -39,7 +39,8 @@ try {
         }
         & $builder 'Greenshot.Tests\Greenshot.Tests.csproj' @restoreArguments @graphArguments /p:Configuration=Debug /p:SolutionName=Greenshot "/p:SolutionDir=$sourceRoot\" /verbosity:minimal /nologo
         if ($LASTEXITCODE) { throw 'Test build failed.' }
-        & $testRunner 'Greenshot.Tests\bin\Debug\net480\Greenshot.Tests.dll' '/TestCaseFilter:FullyQualifiedName~ExportWorkflowTests|FullyQualifiedName~ExportProfileTests|FullyQualifiedName~ExportProfileUiTests|FullyQualifiedName~ExportDpiTests|FullyQualifiedName~ExportSummaryTests|FullyQualifiedName~UserInteractionWindowsTests|FullyQualifiedName~ImageIOSaveToStreamTests|FullyQualifiedName~SettingsWindowTests|FullyQualifiedName~ResizeSettingsWindowTests|FullyQualifiedName~ResizeImageTests|FullyQualifiedName~WebpExportTests|FullyQualifiedName~WebpQualityWindowTests|FullyQualifiedName~QuickDpiPreferencesTests|FullyQualifiedName~FileFormatRegistryTests|FullyQualifiedName~UiScaleTests|FullyQualifiedName~ImageHelperAndWpfFormsTests.MigratedWpfDialogs_CanBeInstantiatedOnStaThread' '/Logger:trx;LogFileName=export-dpi.trx' "/ResultsDirectory:$projectRoot\test-results"
+        if (!$TestFilter) { $TestFilter = 'FullyQualifiedName~ExportWorkflowTests|FullyQualifiedName~ExportProfileTests|FullyQualifiedName~ExportProfileUiTests|FullyQualifiedName~ExportDpiTests|FullyQualifiedName~ExportSummaryTests|FullyQualifiedName~UserInteractionWindowsTests|FullyQualifiedName~ImageIOSaveToStreamTests|FullyQualifiedName~SettingsWindowTests|FullyQualifiedName~ResizeSettingsWindowTests|FullyQualifiedName~ResizeImageTests|FullyQualifiedName~WebpExportTests|FullyQualifiedName~WebpQualityWindowTests|FullyQualifiedName~QuickDpiPreferencesTests|FullyQualifiedName~FileFormatRegistryTests|FullyQualifiedName~UiScaleTests|FullyQualifiedName~ImageHelperAndWpfFormsTests.MigratedWpfDialogs_CanBeInstantiatedOnStaThread|FullyQualifiedName~HdrWorkflowTests|FullyQualifiedName~HdrSettingsTests' }
+        & $testRunner 'Greenshot.Tests\bin\Debug\net480\Greenshot.Tests.dll' "/TestCaseFilter:$TestFilter" '/Logger:trx;LogFileName=export-dpi.trx' "/ResultsDirectory:$projectRoot\test-results"
         if ($LASTEXITCODE) { throw 'Export tests failed.' }
     }
     Write-Output "Preview built at $sourceRoot\Greenshot\bin\Debug-Light\net480. Nothing was installed or launched."
