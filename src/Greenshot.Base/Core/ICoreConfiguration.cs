@@ -57,6 +57,23 @@ namespace Greenshot.Base.Core
         [DefaultValue(false)]
         bool UseWindowsGraphicsCapture { get; set; }
 
+        [Description("Automatically use FP16 Windows Graphics Capture on HDR displays. Failed HDR captures stop instead of silently using GDI.")]
+        [DefaultValue(true)]
+        bool HdrCaptureEnabled { get; set; }
+
+        [Description("Compress HDR highlights into SDR output. Disable for SDR-white normalization with clipped highlights.")]
+        [DefaultValue(true)]
+        bool HdrCompressHighlights { get; set; }
+
+        [Description("HDR capture brightness percent, 25 to 400. Does not change Windows display settings.")]
+        [DefaultValue(100)]
+        [Range(25, 400)]
+        int HdrBrightnessPercent { get; set; }
+
+        [Description("Keep an unedited linear scRGB original in memory for explicit JPEG XR export. Additional memory is required.")]
+        [DefaultValue(false)]
+        bool HdrKeepOriginal { get; set; }
+
         [Description("Hotkey for starting the region capture")]
         [DefaultValue("PrintScreen")]
         string RegionHotkey { get; set; }

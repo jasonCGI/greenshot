@@ -272,8 +272,11 @@ if (!IsDisposed && !Disposing && IsHandleCreated)
             zoomStatusDropDownBtn.Image = EmbeddedResources.GetImage(typeof(ImageEditorForm), "zoomStatusDropDownBtn.Image");
         }
 
+        private Greenshot.Base.Native.HdrOriginalFrame _hdrOriginal;
+
         private void Initialize(ISurface surface, bool outputMade)
         {
+            _hdrOriginal = Greenshot.Base.Native.HdrOriginalFrame.ForImage(surface.Image);
             ThreadAssert.IsUi(nameof(ImageEditorForm));
             var timing = new StartupTiming();
 
@@ -725,6 +728,10 @@ if (!IsDisposed && !Disposing && IsHandleCreated)
         private void FileMenuDropDownOpening(object sender, EventArgs eventArgs)
         {
             ClearItems(fileStripMenuItem.DropDownItems);
+            var hdrItem = new ToolStripMenuItem("Save original HDR capture (.jxr, unedited)") {Enabled = _hdrOriginal != null};
+            hdrItem.ToolTipText = "Requires Keep unedited HDR original before capture. Excludes editor edits and cursor overlays. Normal JPEG XR Save As remains SDR.";
+            hdrItem.Click += (s, e) => SaveHdrOriginal();
+            fileStripMenuItem.DropDownItems.Add(hdrItem);
 
             // Add the destinations
             foreach (IDestination destination in DestinationHelper.GetAllDestinations())
@@ -756,6 +763,31 @@ if (!IsDisposed && !Disposing && IsHandleCreated)
             fileStripMenuItem.DropDownItems.Add(closeToolStripMenuItem);
             // reassign the close shortcuts besause ClearItems above removes them
             closeToolStripMenuItem.ShortcutKeys = Keys.Alt | Keys.F4;
+        }
+
+        private void SaveHdrOriginal()
+        {
+            if (_hdrOriginal == null) return;
+            using var dialog = new SaveFileDialog {Filter = "HDR original JPEG XR (*.jxr)|*.jxr", DefaultExt = "jxr", AddExtension = true, OverwritePrompt = true, Title = "Save unedited HDR original (excludes edits and cursor)"};
+            if (dialog.ShowDialog(this) != DialogResult.OK) return;
+            string temporary = dialog.FileName + "." + Guid.NewGuid().ToString("N") + ".tmp";
+            try
+            {
+                using (var stream = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write)) _hdrOriginal.SaveJpegXr(stream);
+                if (File.Exists(dialog.FileName)) File.Replace(temporary, dialog.FileName, null);
+                else File.Move(temporary, dialog.FileName);
+            }
+            catch (Exception ex)
+            {
+                Log.Error("HDR original export failed.", ex);
+                MessageBox.Show(this, "HDR original was not saved. " + ex.Message, "HDR original export", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+            finally
+            {
+                try {if (File.Exists(temporary)) File.Delete(temporary);}
+                catch (IOException cleanupError) {Log.Warn("Could not remove the temporary HDR export.", cleanupError);}
+                catch (UnauthorizedAccessException cleanupError) {Log.Warn("Could not remove the temporary HDR export.", cleanupError);}
+            }
         }
 
         /// <summary>

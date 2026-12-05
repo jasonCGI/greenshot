@@ -1,0 +1,5 @@
+# Keep generated documentation and evidence byte-for-byte intact.
+*.pdf binary
+*.png binary
+*.jpg binary
+*.jxr binary

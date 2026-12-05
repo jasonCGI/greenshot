@@ -1292,6 +1292,10 @@ namespace Greenshot.Base.Core
                 newImage.SetResolution(sourceImage.HorizontalResolution, sourceImage.VerticalResolution);
             }
 
+            var hdrOriginal = Greenshot.Base.Native.HdrOriginalFrame.ForImage(sourceImage);
+            if (hdrOriginal != null)
+                Greenshot.Base.Native.HdrOriginalFrame.Attach(newImage, isAreaEqual ? hdrOriginal : hdrOriginal.Crop(new System.Drawing.Rectangle(sourceRect.X, sourceRect.Y, sourceRect.Width, sourceRect.Height)));
+
             // In WINE someone getting the PropertyItems doesn't work
             try
             {

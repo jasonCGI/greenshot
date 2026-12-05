@@ -63,6 +63,7 @@ public class WindowsGraphicsCaptureTests
 
     public WindowsGraphicsCaptureTests(ITestOutputHelper output)
     {
+        TestEnvironment.EnsureInitialized();
         _output = output;
     }
 
@@ -296,8 +297,11 @@ public class WindowsGraphicsCaptureTests
 
         using var bitmap = await WindowsGraphicsCaptureInterop.CaptureRectangleAsync(primaryDisplay.Bounds);
         Assert.NotNull(bitmap);
-        Assert.Equal(primaryDisplay.Bounds.Width, bitmap.Width);
-        Assert.Equal(primaryDisplay.Bounds.Height, bitmap.Height);
+        // VSTest does not inherit Greenshot's DPI-aware manifest. DisplayInfo can
+        // return virtualized bounds here; WGC frames are always physical pixels.
+        var item = WindowsGraphicsCaptureInterop.CreateCaptureItemForMonitor(primaryDisplay.MonitorHandle);
+        Assert.Equal(item.Size.Width, bitmap.Width);
+        Assert.Equal(item.Size.Height, bitmap.Height);
     }
 
     [Fact]

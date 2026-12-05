@@ -32,3 +32,9 @@ Save As exposes the current export format, DPI preset, and image pixels. Capture
 ## October 7 sprints
 
 See [the sprint record](SPRINTS-2026-10-07.md) and [illustrated guide](SETTINGS-GUIDE.md). Added protected profile editing/rename/duplication and transactional XML import/export, final-format Review and Save As, stable shared-preference launcher, and local diagnostics. Fixed export-cache separation for automatic palette settings. Native acceptance remains open.
+
+## HDR extension review, December 5, 2026
+
+Reviewed automatic capture policy, FP16 conversion, selection boundaries, original retention, WPF bindings and file replacement. Fixed policy cannot silently fall back to GDI when HDR correction is required. Failed monitor composition discards the incomplete result. Nonfinite pixels are sanitized before conversion; HDR buffers are bounded to 16 megapixels. Full clones share immutable originals and region crops retain only selected pixels. Original export writes a temporary file before replacing the destination. Its menu label explicitly excludes edits and cursor overlays.
+
+Sixteen focused checks passed, including real HDR monitor capture and repeated frames outside the sandbox. The expanded 608-test selected regression suite passed, including 13 deterministic HDR tests. Calibrated color matching, mixed-monitor seams, protected content, reconfiguration and HDR viewer acceptance remain open. CPU mapping favors a single reproducible conversion; capture latency is not a performance guarantee. This is a self-review of the extension, not an independent review.

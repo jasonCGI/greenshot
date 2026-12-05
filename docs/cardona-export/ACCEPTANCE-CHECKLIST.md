@@ -1,6 +1,22 @@
 # Preview acceptance checklist
 
-Status: automated verification completed for covered paths; native desktop checks pending. Native automation is unavailable in the development session. Nothing below is marked passed without an actual interactive observation.
+## HDR acceptance matrix
+
+Record Windows version, display geometry, Advanced Color state, SDR white level, app version, capture method, compression and brightness. Use a known HDR reference pattern; do not infer accuracy from an arbitrary desktop screenshot.
+
+| HDR check | Required observation | Status |
+|---|---|---|
+| Region on HDR | Correct crop, readable SDR UI, distinct bright patches | Pending native observation |
+| Window on HDR | FP16 path and no GDI substitution on failure | Pending native observation |
+| Window spanning HDR and SDR | FP16 requested, geometry intact, white-level tradeoff recorded | Pending native observation |
+| Full HDR display | Physical dimensions and repeat frames | Native smoke passed at 5120 by 2160; calibrated highlight pattern pending |
+| Mixed all-monitor capture | Per-monitor SDR normalization and correct seams, including negative coordinates | Pending native observation |
+| Monitor unavailable or protected | Failure visible; no incomplete HDR result presented as success | Pending native observation |
+| Original JPEG XR | Values above 1 survive; color-managed viewer recognizes scRGB | Synthetic round trip automated; HDR viewer pending |
+| Original after region crop | Only selected pixels exported; no cursor or annotations | Synthetic crop automated; native workflow pending |
+| Brightness and compression | Affect new captures; no Windows setting changes | Synthetic mapper automated; native workflow pending |
+
+Status: deterministic checks and native monitor/repeated-frame smoke checks passed. Native capture requires execution outside the development sandbox. Remaining interactive and calibrated checks below are pending; offscreen rendering does not count as interaction.
 
 Use the isolated launcher, keep installed Greenshot closed, and record Windows scaling, screen resolutions, UI size, format, and expected/observed result for each check.
 

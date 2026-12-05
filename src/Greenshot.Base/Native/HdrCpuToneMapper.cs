@@ -30,7 +30,7 @@ namespace Greenshot.Base.Native;
 /// </summary>
 /// <remarks>
 /// Normalizes scRGB linear values using the display's SDR white level, preserves standard
-/// SDR content at 1:1 luminance, smoothly rolls off HDR highlights > 1.0, and applies
+/// shadows below half SDR white at 1:1 luminance, reserves headroom for highlights, and applies
 /// the standard IEC 61966-2-1 sRGB transfer function.
 /// </remarks>
 internal static class HdrCpuToneMapper
@@ -46,8 +46,17 @@ internal static class HdrCpuToneMapper
     /// <returns>A new Bitmap in Format32bppArgb with tone-mapped pixel data.</returns>
     public static unsafe Bitmap ToneMapFp16ToBitmap(
         IntPtr mappedData, int rowPitch,
-        int width, int height, float sdrWhiteLevelInNits)
+        int width, int height, float sdrWhiteLevelInNits,
+        bool compressHighlights = true, int brightnessPercent = 100, bool keepOriginal = false)
     {
+        if (mappedData == IntPtr.Zero) throw new ArgumentNullException(nameof(mappedData));
+        if (width <= 0 || height <= 0 || (long)width * height > 16777216)
+            throw new ArgumentOutOfRangeException(nameof(width), "HDR capture supports up to 16 megapixels per surface.");
+        if (rowPitch < checked(width * 8)) throw new ArgumentOutOfRangeException(nameof(rowPitch));
+        if (float.IsNaN(sdrWhiteLevelInNits) || float.IsInfinity(sdrWhiteLevelInNits) || sdrWhiteLevelInNits <= 0)
+            sdrWhiteLevelInNits = 80;
+        brightnessPercent = Math.Max(25, Math.Min(400, brightnessPercent));
+        float[] original = keepOriginal ? new float[checked(width * height * 4)] : null;
         // whiteScale = sdrWhiteLevelInNits / 80.0f (the scRGB value that represents SDR white)
         float whiteScale = sdrWhiteLevelInNits / 80.0f;
         float invScale = whiteScale > 0.0001f ? 1.0f / whiteScale : 1.0f;
@@ -76,6 +85,10 @@ internal static class HdrCpuToneMapper
                     float b = HalfHelper.HalfToFloat(src[2]);
                     float a = HalfHelper.HalfToFloat(src[3]);
 
+                    a = Finite(a, 0);
+                    a = Math.Min(1, Math.Max(0, a));
+                    r = Finite(r, 0); g = Finite(g, 0); b = Finite(b, 0);
+
                     // Un-premultiply alpha (WGC provides premultiplied scRGB)
                     if (a > 0.0001f)
                     {
@@ -83,23 +96,33 @@ internal static class HdrCpuToneMapper
                         g /= a;
                         b /= a;
                     }
+                    else { r = g = b = 0; }
+
+                    if (original != null)
+                    {
+                        int index = (y * width + x) * 4;
+                        original[index] = r; original[index + 1] = g;
+                        original[index + 2] = b; original[index + 3] = a;
+                    }
 
                     // Normalize by SDR white level so standard SDR desktop UI sits at 1.0
-                    r *= invScale;
-                    g *= invScale;
-                    b *= invScale;
+                    float exposure = invScale * brightnessPercent / 100f;
+                    r *= exposure; g *= exposure; b *= exposure;
 
                     // Clamp out-of-gamut negative values
                     r = Math.Max(r, 0f);
                     g = Math.Max(g, 0f);
                     b = Math.Max(b, 0f);
 
-                    // Tone-map with SDR-preservation:
-                    // Values <= 1.0 remain strictly untouched so standard SDR UI white = 255.
-                    // Values > 1.0 (HDR specular highlights) compress smoothly without clipping.
-                    r = r <= 1.0f ? r : 1.0f + (r - 1.0f) / (1.0f + (r - 1.0f));
-                    g = g <= 1.0f ? g : 1.0f + (g - 1.0f) / (1.0f + (g - 1.0f));
-                    b = b <= 1.0f ? b : 1.0f + (b - 1.0f) / (1.0f + (b - 1.0f));
+                    // Leave shadows and midtones unchanged, reserving output headroom above 0.5.
+                    // Scale RGB together so highlight compression does not change channel ratios.
+                    float peak = Math.Max(r, Math.Max(g, b));
+                    if (compressHighlights && peak > 0.5f)
+                    {
+                        float mapped = 0.5f + 0.5f * (peak - 0.5f) / peak;
+                        float scale = mapped / peak;
+                        r *= scale; g *= scale; b *= scale;
+                    }
 
                     // Encode from linear space to standard sRGB display gamma
                     r = LinearToSrgb(Math.Min(r, 1.0f));
@@ -131,8 +154,11 @@ internal static class HdrCpuToneMapper
         }
 
         bitmap.UnlockBits(bmpData);
+        if (original != null) HdrOriginalFrame.Attach(bitmap, new HdrOriginalFrame(width, height, original));
         return bitmap;
     }
+
+    private static float Finite(float value, float fallback) => float.IsNaN(value) || float.IsInfinity(value) ? fallback : value;
 
     /// <summary>
     /// Converts a linear color channel value in [0, 1] to sRGB gamma space

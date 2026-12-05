@@ -1,5 +1,15 @@
 # Greenshot settings guide
 
+## HDR capture
+
+Preferences, Capture now offers automatic HDR correction, highlight compression, brightness (25 to 400 percent), and opt-in original retention. Defaults are correction on, compression on, brightness 100 percent, and original retention off. These settings do not change Windows display configuration.
+
+Normal editor, clipboard, PNG, JPEG and WebP output is SDR. Compression reserves headroom for highlights and therefore lowers normalized SDR white. Disable it for white-preserving normalization with explicit highlight clipping. Brightness affects captures made after the change.
+
+To preserve HDR, enable Keep unedited HDR original before capture. Editor File then offers Save original HDR capture (.jxr, unedited). It exports floating-point linear scRGB with floating-point scRGB pixel-format metadata (no embedded ICC profile), excluding editor changes, resize effects and cursor overlays. Standard JPEG XR Save As is SDR. Cropping carries only selected original pixels. An original adds about 127 MiB at 3840 by 2160; surfaces are limited to 16 megapixels. No original is written automatically.
+
+The whitepaper includes the actual controls rendered offscreen and a synthetic highlight ladder. These are not proof of calibrated HDR display accuracy. See [HDR sprint notes](HDR-SPRINTS.md).
+
 These images render the actual development build controls offscreen at 125% UI size. They are not native desktop captures. Native mouse/keyboard and Save As acceptance remains pending.
 
 ## UI size
